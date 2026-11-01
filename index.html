@@ -203,6 +203,32 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
   max-width: calc(100% - 32px);
 }
 .empty { text-align: center; padding: 24px 8px; color: var(--muted); }
+
+/* 新模式：動詞變化／自他動詞／自訂練習題 */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode { min-height: 84px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; padding: 10px 14px; }
+.mode b { font-size: 17px; }
+.mode span { font-size: 13px; color: var(--muted); font-weight: 400; }
+.mode.primary span { color: inherit; opacity: .85; }
+.qcard.compact { min-height: 130px; }
+.xjp { font-family: var(--font-jp-display); font-weight: 800; font-size: 40px; line-height: 1.25; overflow-wrap: anywhere; }
+.xkana { font-size: 18px; color: var(--muted); }
+.formtag { font-size: 22px; font-weight: 700; color: var(--accent); }
+.qtext { font-size: 22px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
+.sent { font-size: 26px; line-height: 1.4; font-family: var(--font-jp); overflow-wrap: anywhere; }
+.sent b { color: var(--accent); }
+.ansrow { display: flex; gap: 8px; }
+.ansrow input { flex: 1; min-width: 0; font-size: 22px; font-family: var(--font-jp); }
+.ansrow button { flex: none; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+@media (min-width: 440px) { .keys { grid-template-columns: repeat(8, 1fr); } }
+.keys button { min-height: 48px; padding: 0; font-size: 22px; font-family: var(--font-jp); }
+.mk { color: var(--bad); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.warnline { font-weight: 700; color: var(--bad); font-size: 17px; }
+.ansline { font-size: 18px; }
+.ansline b { font-size: 22px; font-family: var(--font-jp); }
+.tip { font-size: 14px; background: var(--accent-soft); border-radius: 10px; padding: 8px 10px; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 @media (max-width: 380px) {
   .qprompt { font-size: 38px; }
   .stat b { font-size: 22px; }
@@ -229,6 +255,25 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
       <div class="notice" id="backupNote" hidden></div>
     </div>
 
+    <div class="modes">
+      <button class="mode primary" id="goVocab"><b>單字選擇題</b><span>四選一背單字</span></button>
+      <button class="mode" id="goConj"><b>動詞變化</b><span id="mConj"></span></button>
+      <button class="mode" id="goPairs"><b>自他動詞</b><span id="mPairs"></span></button>
+      <button class="mode" id="goCards"><b>自訂練習題</b><span id="mCards"></span></button>
+    </div>
+
+    <div class="nav">
+      <button id="goImport">📥 匯入</button>
+      <button id="goList">📖 單字列表</button>
+      <button id="goSettings">⚙️ 設定</button>
+      <button id="goBackup">💾 備份</button>
+    </div>
+  </section>
+
+  <!-- 單字選擇題：開始 -->
+  <section id="vocab" hidden>
+    <button class="ghost back" data-home>← 首頁</button>
+    <h2>單字選擇題</h2>
     <div class="panel">
       <h3>題數</h3>
       <div class="seg c4" id="optCount">
@@ -247,13 +292,86 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
       <button class="primary big" id="btnStart">開始練習</button>
       <p class="muted small" id="startMsg" hidden></p>
     </div>
+  </section>
 
-    <div class="nav">
-      <button id="goImport">📥 匯入單字</button>
-      <button id="goList">📖 單字列表</button>
-      <button id="goSettings">⚙️ 設定</button>
-      <button id="goBackup">💾 備份</button>
+  <!-- 動詞變化：開始 -->
+  <section id="conjSetup" hidden>
+    <button class="ghost back" data-home>← 首頁</button>
+    <h2>動詞變化</h2>
+    <div class="panel">
+      <p class="small" id="csInfo"></p>
+      <h3>這回合練哪一形</h3>
+      <div class="seg c4" id="csForms"></div>
+      <button class="primary big" id="csStart">開始（10 題一回合）</button>
+      <p class="muted small">題目用題庫裡詞性是「動詞」的字。打平假名或漢字＋假名都可以。</p>
     </div>
+  </section>
+
+  <!-- 自他動詞：開始 -->
+  <section id="pairsSetup" hidden>
+    <button class="ghost back" data-home>← 首頁</button>
+    <h2>自他動詞</h2>
+    <div class="panel">
+      <p class="small" id="psInfo"></p>
+      <p class="tip">が → 自動詞（自己變成這樣）／を → 他動詞（有人去做）</p>
+      <button class="primary big" id="psStart">開始（10 題一回合）</button>
+      <p class="muted small">同一組答對到 Lv4 以後，會改成看中文自己打出ました形。</p>
+    </div>
+  </section>
+
+  <!-- 自訂練習題：開始 -->
+  <section id="cardsSetup" hidden>
+    <button class="ghost back" data-home>← 首頁</button>
+    <h2>自訂練習題</h2>
+    <div class="panel">
+      <p class="small" id="cdInfo"></p>
+      <h3>分類</h3>
+      <div class="seg c2" id="cdCats"></div>
+      <button class="primary big" id="cdStart">開始（10 題一回合）</button>
+      <p class="muted small">練習題用「📥 匯入」貼上 CSV（第一列：分類,題目,答案,說明,標記）。</p>
+    </div>
+  </section>
+
+  <!-- 新模式：作答 -->
+  <section id="xquiz" hidden>
+    <div class="qbar">
+      <span class="grow" id="xProgress"></span>
+      <span class="muted small" id="xAcc"></span>
+      <button id="xEnd">結束</button>
+    </div>
+    <div class="progress"><i id="xBar" style="width:0"></i></div>
+    <div class="qcard compact" id="xCard">
+      <div class="qverdict" id="xVerdict" hidden></div>
+      <div class="qhint" id="xHint"></div>
+      <div id="xPrompt"></div>
+    </div>
+    <div class="opts" id="xChoices" hidden></div>
+    <form id="xForm" autocomplete="off" hidden>
+      <div class="panel">
+        <div class="ansrow">
+          <input type="text" id="xInput" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入答案">
+          <button class="primary" type="submit" id="xSubmit">確定</button>
+        </div>
+        <div class="keys" id="xKeys"></div>
+      </div>
+    </form>
+    <div class="fb" id="xFb" hidden></div>
+  </section>
+
+  <!-- 新模式：回合結束 -->
+  <section id="xresult" hidden>
+    <div class="panel">
+      <h3>本回合正確率</h3>
+      <div class="big-num" id="xrAcc"></div>
+      <p class="muted" id="xrSum"></p>
+      <p class="warnline" id="xrForms" hidden></p>
+    </div>
+    <div class="panel" id="xrWrongPanel">
+      <h3>答錯的題目</h3>
+      <div class="wlist" id="xrWrong"></div>
+    </div>
+    <button class="primary big" id="xrAgain">再練 10 題</button>
+    <button class="big" id="xrHome">回首頁</button>
   </section>
 
   <!-- 練習中 -->
@@ -296,7 +414,8 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
   <!-- 匯入 -->
   <section id="import" hidden>
     <button class="ghost back" data-home>← 首頁</button>
-    <h2>匯入單字</h2>
+    <h2>匯入</h2>
+    <p class="muted small">會依第一列的欄位名稱自動判斷是哪一種檔：<br>單字：日文,讀音,中文,…／自他動詞：自動詞,自讀音,他動詞,他讀音,中文／自訂練習題：分類,題目,答案,說明,標記</p>
     <div class="panel">
       <h3>方法一：選擇檔案</h3>
       <label class="btn file" for="impFile">選擇 .csv 檔案<input type="file" id="impFile" accept=".csv,text/csv,text/plain"></label>
@@ -306,6 +425,7 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
     </div>
     <div class="panel" id="impPreview" hidden>
       <h3>匯入預覽</h3>
+      <p class="small" id="pvKind"></p>
       <div class="counts">
         <div><b id="pvAdd">0</b><span>新增</span></div>
         <div><b id="pvUpd">0</b><span>更新</span></div>
@@ -335,6 +455,10 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
       <p class="muted small">8 秒內答對升一級，答錯回到 Lv1。沒有漢字的字（例如 やる）不出讀音題。</p>
     </div>
     <div class="panel">
+      <h3>動詞變化要練的形</h3>
+      <div class="checks" id="setForms"></div>
+    </div>
+    <div class="panel">
       <h3>聲音</h3>
       <label class="check"><input type="checkbox" id="setSpeak"> 答題後自動念出單字</label>
       <p class="muted small" id="ttsNote"></p>
@@ -347,6 +471,11 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
         <input type="radio" name="theme" id="thDark" value="dark"><label for="thDark">深色</label>
       </div>
     </div>
+    <div class="panel">
+      <h3>備份</h3>
+      <p class="small">匯出／匯入備份（單字、作答紀錄、動詞變化、自他動詞、自訂練習題全部一起）。</p>
+      <button id="setGoBackup">💾 匯出備份／匯入備份</button>
+    </div>
   </section>
 
   <!-- 備份 -->
@@ -356,7 +485,7 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
     <p class="muted small" id="bkMode"></p>
     <div class="panel">
       <h3>匯出備份</h3>
-      <p class="small">把全部單字和作答紀錄存成一個 JSON 檔。<span id="bkLast"></span></p>
+      <p class="small">把全部單字、作答紀錄，和動詞變化／自他動詞／自訂練習題存成一個 JSON 檔。<span id="bkLast"></span></p>
       <div class="row"><button class="primary grow" id="bkSave">下載備份檔</button><button class="grow" id="bkCopy">複製備份文字</button></div>
     </div>
     <div class="panel">
@@ -704,11 +833,398 @@ function gradeAnswer(sess, q, chosen, elapsedMs, w, now, rnd) {
 }
 /*CORE-END*/
 
+/*EXT-CORE-START*/
+// ===== 新模式的常數 =====
+const X_ROUND = 10;            // 每回合題數
+const X_REQUEUE_GAP = 3;       // 答錯後隔 3 題再出一次
+const X_RECENT_BLOCK = 5;      // 最近 5 題出過的不出
+const PAIR_ADV_LEVEL = 3;      // 自他動詞：level ≥ 3（畫面 Lv4）才出打字題
+
+const CONJ_FORMS = [
+  { k: 'masu', name: 'ます形' }, { k: 'te', name: 'て形' }, { k: 'ta', name: 'た形' },
+  { k: 'nai', name: 'ない形' }, { k: 'nakatta', name: 'なかった形' }, { k: 'pot', name: '可能形' }, { k: 'vol', name: '意向形' },
+];
+const FORM_NAME = Object.fromEntries(CONJ_FORMS.map(f => [f.k, f.name]));
+const KEIGO_EXCLUDE = ['いらっしゃる', 'おっしゃる', 'くださる', 'なさる'];   // 先不出題
+const NO_POT_VOL = ['ある', 'わかる', 'できる', 'くれる', 'みえる', 'きこえる']; // 沒有可能形／意向形，這兩形不出題
+// 長得像一段、其實是五段。同音字用「日文」判斷：有漢字的寫法比對字尾，只有假名的寫法要整個字相同
+const GODAN_EXCEPTIONS = [
+  ['かえる', ['帰る', '還る', '返る']],
+  ['はいる', ['入る', 'はいる']],
+  ['はしる', ['走る', 'はしる']],
+  ['しる', ['知る', 'しる']],
+  ['いる', ['要る', '入る']],
+  ['きる', ['切る', '斬る']],
+  ['しゃべる', ['喋る', 'しゃべる']],
+  ['すべる', ['滑る', 'すべる']],
+  ['へる', ['減る', 'へる']],
+  ['かぎる', ['限る', 'かぎる']],
+  ['にぎる', ['握る', 'にぎる']],
+  ['まいる', ['参る', 'まいる']],
+  ['ける', ['蹴る', 'ける']],
+  ['あせる', ['焦る', 'あせる']],
+];
+const GODAN_ROWS = { 'う': 'わいうえお', 'く': 'かきくけこ', 'ぐ': 'がぎぐげご', 'す': 'さしすせそ', 'つ': 'たちつてと', 'ぬ': 'なにぬねの', 'ぶ': 'ばびぶべぼ', 'む': 'まみむめも', 'る': 'らりるれろ' };
+const IE_DAN = 'いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ';
+const ICHIDAN_SUF = { masu: 'ます', te: 'て', ta: 'た', nai: 'ない', nakatta: 'なかった', pot: 'られる', vol: 'よう' };
+const SURU_SUF = { masu: 'します', te: 'して', ta: 'した', nai: 'しない', nakatta: 'しなかった', pot: 'できる', vol: 'しよう' };
+const KURU_SUF = { masu: 'きます', te: 'きて', ta: 'きた', nai: 'こない', nakatta: 'こなかった', pot: 'こられる', vol: 'こよう' };
+
+function toHira(s) { return String(s).replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); }
+function isGodanException(ja, k) {
+  return GODAN_EXCEPTIONS.some(([ek, forms]) => k.endsWith(ek) &&
+    forms.some(f => /[^ぁ-ゖ]/.test(f) ? ja.endsWith(f) : ja === f));
+}
+// 動詞分類。回傳 null = 不出題（敬語或不是動詞的字尾）
+function classifyVerb(ja, kana) {
+  ja = String(ja || '').trim();
+  const k = toHira(String(kana || '').trim());
+  if (!k || !ja) return null;
+  if (KEIGO_EXCLUDE.some(x => k.endsWith(x))) return null;
+  if (k.endsWith('する')) return { type: 'suru', pre: k.slice(0, -2), jaPre: ja.endsWith('する') ? ja.slice(0, -2) : null };
+  if (k === 'くる' || (k.endsWith('くる') && ja.endsWith('来る'))) return { type: 'kuru', pre: k.slice(0, -2), jaPre: ja.endsWith('来る') ? ja.slice(0, -2) : null };
+  const last = k.slice(-1);
+  if (!GODAN_ROWS[last] || k.length < 2) return null;
+  const jaStem = toHira(ja.slice(-1)) === last ? ja.slice(0, -1) : null;
+  if (last === 'る' && IE_DAN.includes(k.slice(-2, -1)) && !isGodanException(ja, k)) return { type: 'ichidan', stem: k.slice(0, -1), jaStem };
+  return { type: 'godan', stem: k.slice(0, -1), last, jaStem, iku: k === 'いく' || k === 'ゆく' || /[行逝]く$/.test(ja), aru: k === 'ある' };
+}
+function godanSuffix(c, form) {
+  const r = GODAN_ROWS[c.last];
+  const onbin = t => {
+    const d = t === 'て' ? 'で' : 'だ';
+    switch (c.last) {
+      case 'う': case 'つ': case 'る': return 'っ' + t;
+      case 'む': case 'ぶ': case 'ぬ': return 'ん' + d;
+      case 'く': return (c.iku ? 'っ' : 'い') + t;
+      case 'ぐ': return 'い' + d;
+      default: return 'し' + t; // す
+    }
+  };
+  return { masu: r[1] + 'ます', te: onbin('て'), ta: onbin('た'), nai: r[0] + 'ない', nakatta: r[0] + 'なかった', pot: r[3] + 'る', vol: r[4] + 'う' }[form];
+}
+// 回傳 { kana: 平假名答案, ja: 漢字＋假名答案（沒有就 null） }
+function conjugate(ja, kana, form) {
+  const c = classifyVerb(ja, kana);
+  if (!c || !FORM_NAME[form]) return null;
+  if (c.type === 'suru') { const s = SURU_SUF[form]; return { kana: c.pre + s, ja: c.jaPre != null ? c.jaPre + s : null }; }
+  if (c.type === 'kuru') { const s = KURU_SUF[form]; return { kana: c.pre + s, ja: c.jaPre != null ? c.jaPre + '来' + s.slice(1) : null }; }
+  if ((form === 'pot' || form === 'vol') && (NO_POT_VOL.includes(toHira(kana)) || /要る$/.test(ja))) return null;
+  if (c.aru) {
+    if (form === 'nai') return { kana: 'ない', ja: null };
+    if (form === 'nakatta') return { kana: 'なかった', ja: null };
+  }
+  const s = c.type === 'ichidan' ? ICHIDAN_SUF[form] : godanSuffix(c, form);
+  return { kana: c.stem + s, ja: c.jaStem != null ? c.jaStem + s : null };
+}
+function masuPast(ja, kana) {
+  const m = conjugate(ja, kana, 'masu');
+  if (!m) return null;
+  const k = m.kana.replace(/ます$/, 'ました');
+  return { kana: k, ja: m.ja ? m.ja.replace(/ます$/, 'ました') : k };
+}
+
+// ===== 自他動詞 =====
+const BUILTIN_PAIRS = [
+  ['上がる', 'あがる', '上げる', 'あげる', '上升／提高'],
+  ['下がる', 'さがる', '下げる', 'さげる', '下降／降低'],
+  ['落ちる', 'おちる', '落とす', 'おとす', '掉落／弄掉'],
+  ['壊れる', 'こわれる', '壊す', 'こわす', '壞掉／弄壞'],
+  ['育つ', 'そだつ', '育てる', 'そだてる', '長大／養育'],
+  ['開く', 'あく', '開ける', 'あける', '（門窗）開／打開'],
+  ['決まる', 'きまる', '決める', 'きめる', '定下來／決定'],
+  ['集まる', 'あつまる', '集める', 'あつめる', '聚集／收集'],
+  ['変わる', 'かわる', '変える', 'かえる', '改變（自己變）／改變（去改）'],
+  ['戻る', 'もどる', '戻す', 'もどす', '回到／放回'],
+  ['残る', 'のこる', '残す', 'のこす', '剩下／留下'],
+  ['移る', 'うつる', '移す', 'うつす', '移動（自己搬）／移動（把東西搬）'],
+  ['回る', 'まわる', '回す', 'まわす', '轉／轉動'],
+  ['乾く', 'かわく', '乾かす', 'かわかす', '乾／弄乾'],
+  ['鳴る', 'なる', '鳴らす', 'ならす', '響／弄響'],
+  ['直る', 'なおる', '直す', 'なおす', '修好／修理'],
+  ['止まる', 'とまる', '止める', 'とめる', '停／停下'],
+  ['動く', 'うごく', '動かす', 'うごかす', '動／移動（東西）'],
+  ['始まる', 'はじまる', '始める', 'はじめる', '開始（自己開始）／開始（去開始）'],
+  ['閉まる', 'しまる', '閉める', 'しめる', '（門窗）關／關上'],
+  ['付く', 'つく', '付ける', 'つける', '（燈）亮／打開（燈）'],
+  ['消える', 'きえる', '消す', 'けす', '熄滅／關掉'],
+  ['入る', 'はいる', '入れる', 'いれる', '進入／放入'],
+  ['出る', 'でる', '出す', 'だす', '出去／拿出'],
+];
+// 哪個名詞可以配哪組動詞（用自動詞當鍵）。ga＝「が」句的中文，wo＝「を」句的中文
+const NOUN_TABLE = [
+  ['ドア', '開く', '門開了。', '我把門打開了。'],
+  ['ドア', '閉まる', '門關上了。', '我把門關上了。'],
+  ['窓', '開く', '窗戶開了。', '我把窗戶打開了。'],
+  ['窓', '閉まる', '窗戶關上了。', '我把窗戶關上了。'],
+  ['カメラ', '壊れる', '相機壞了。', '我把相機弄壞了。'],
+  ['カメラ', '直る', '相機修好了。', '我把相機修好了。'],
+  ['パソコン', '壊れる', '電腦壞了。', '我把電腦弄壞了。'],
+  ['パソコン', '直る', '電腦修好了。', '我把電腦修好了。'],
+  ['温度', '上がる', '溫度上升了。', '我把溫度調高了。'],
+  ['温度', '下がる', '溫度下降了。', '我把溫度調低了。'],
+  ['値段', '上がる', '價格上漲了。', '店家把價格調高了。'],
+  ['値段', '下がる', '價格下降了。', '店家把價格調低了。'],
+  ['財布', '落ちる', '錢包掉了。', '我把錢包弄掉了。'],
+  ['子供', '育つ', '孩子長大了。', '我把孩子養大了。'],
+  ['野菜', '育つ', '蔬菜長大了。', '我種了蔬菜。'],
+  ['会議の日', '決まる', '會議日期定好了。', '我們決定了會議日期。'],
+  ['会議の日', '変わる', '會議日期改了。', '我們改了會議日期。'],
+  ['予定', '変わる', '計畫變了。', '我改變了計畫。'],
+  ['学生たち', '集まる', '學生們集合了。', '老師把學生們集合起來了。'],
+  ['切手', '集まる', '郵票收集到了。', '我收集了郵票。'],
+  ['お金', '戻る', '錢退回來了。', '我把錢放回去了。'],
+  ['ご飯', '残る', '飯剩下了。', '我把飯剩下了。'],
+  ['事務所', '移る', '辦公室搬了。', '公司把辦公室搬走了。'],
+  ['こま', '回る', '陀螺轉了。', '我轉了陀螺。'],
+  ['洗濯物', '乾く', '衣服乾了。', '我把衣服弄乾了。'],
+  ['髪', '乾く', '頭髮乾了。', '我把頭髮吹乾了。'],
+  ['ベル', '鳴る', '鈴響了。', '我按響了鈴。'],
+  ['車', '止まる', '車停了。', '我把車停下了。'],
+  ['車', '動く', '車動了。', '我把車移動了。'],
+  ['機械', '動く', '機器動了。', '我讓機器動起來了。'],
+  ['授業', '始まる', '課開始了。', '老師開始上課了。'],
+  ['会議', '始まる', '會議開始了。', '我們開始開會了。'],
+  ['電気', '付く', '燈亮了。', '我把燈打開了。'],
+  ['電気', '消える', '燈熄了。', '我把燈關了。'],
+  ['火', '消える', '火熄了。', '我把火熄滅了。'],
+  ['お茶', '入る', '茶泡好了。', '我泡了茶。'],
+  ['ゴミ', '出る', '產生了垃圾。', '我把垃圾拿出去了。'],
+].map(([noun, ji, ga, wo]) => ({ noun, ji, ga, wo }));
+const PAIR_TIP = 'が → 自動詞（自己變成這樣）／を → 他動詞（有人去做）';
+
+function pairId(ji, ta) { return 'p' + cyrb53(ji + '\u0001' + ta).toString(36); }
+function cardId(cat, q) { return 'c' + cyrb53(cat + '\u0001' + q).toString(36); }
+
+function makePairQuestion(pair, rec, rnd) {
+  const ents = NOUN_TABLE.filter(e => e.ji === pair.ji);
+  const ent = ents.length ? ents[Math.floor(rnd() * ents.length)] : null;
+  const particle = rnd() < 0.5 ? 'が' : 'を';
+  const isJi = particle === 'が';
+  const jiM = masuPast(pair.ji, pair.jiKana), taM = masuPast(pair.ta, pair.taKana);
+  if (!jiM || !taM) return null;
+  const zhParts = String(pair.zh || '').split('／');
+  const zh = ent ? (isJi ? ent.ga : ent.wo) : (zhParts.length === 2 ? zhParts[isJi ? 0 : 1] : pair.zh || '');
+  return {
+    pairId: pair.id, particle, noun: ent ? ent.noun : '', zh, isJi,
+    answer: isJi ? jiM : taM, other: isJi ? taM : jiM,
+    adv: ((rec && rec.level) | 0) >= PAIR_ADV_LEVEL,
+  };
+}
+
+// ===== 自訂練習題 =====
+function splitAnswers(a) { return String(a || '').split(/[｜|]/).map(s => s.trim()).filter(Boolean); }
+
+// ===== 作答比對 =====
+function normAnswer(s, hira) {
+  s = String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, '').replace(/[。．.！!？?]+$/u, '');
+  return hira ? toHira(s) : s;
+}
+// 「゛」「゜」按鈕：加上／拿掉濁點、半濁點；不能加就回傳 null
+function toggleMark(ch, kind) {
+  const grp = VOICE_MAP[ch];
+  if (!grp) return null;
+  const i = grp.indexOf(ch);
+  if (kind === 'd') return grp.length < 2 ? null : (i === 1 ? grp[0] : grp[1]);
+  return grp.length < 3 ? null : (i === 2 ? grp[0] : grp[2]);
+}
+function lcsMarks(a, b) {
+  // 回傳 b 的每個字是否在最長共同子序列裡（不在的要標紅）
+  const A = [...a], B = [...b], n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const keepB = new Array(m).fill(false), keepA = new Array(n).fill(false);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { keepA[i] = keepB[j] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  return { len: dp[0][0], a: A.map((ch, k) => ({ ch, bad: !keepA[k] })), b: B.map((ch, k) => ({ ch, bad: !keepB[k] })) };
+}
+const SMALL_PAIRS = { 'っ': 'つ', 'ッ': 'ツ', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'ャ': 'ヤ', 'ュ': 'ユ', 'ョ': 'ヨ' };
+// 比對答案並說明錯在哪
+function diagnose(input, answers, hira) {
+  const u = normAnswer(input, hira);
+  const cands = answers.map(a => ({ raw: a, n: normAnswer(a, hira) })).filter(c => c.n);
+  if (cands.some(c => c.n === u)) return { ok: true };
+  if (!u) return { ok: false, kind: 'empty', target: cands[0].n };
+  for (const c of cands) {
+    const a = [...u], b = [...c.n];
+    if (a.length !== b.length) continue;
+    const diffs = [];
+    let voice = true, small = true;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      diffs.push([a[i], b[i]]);
+      if (!(VOICE_MAP[a[i]] && VOICE_MAP[a[i]] === VOICE_MAP[b[i]])) voice = false;
+      if (!(SMALL_PAIRS[b[i]] === a[i] || SMALL_PAIRS[a[i]] === b[i])) small = false;
+    }
+    if (diffs.length && voice) {
+      const half = diffs.some(([x, y]) => /[ぱぴぷぺぽパピプペポ]/.test(x + y));
+      return { ok: false, kind: 'voice', target: c.n, msg: `⚠️ ${half ? '濁點／半濁點' : '濁點'}錯了：你打 ${diffs.map(d => d[0]).join('、')}，正確是 ${diffs.map(d => d[1]).join('、')}` };
+    }
+    if (diffs.length && small) {
+      return { ok: false, kind: 'small', target: c.n, msg: `⚠️ 「${diffs.map(d => SMALL_PAIRS[d[1]] ? d[1] : d[0]).join('、')}」要寫小的` };
+    }
+  }
+  for (const c of cands) {
+    const strip = s => s.replace(/[っッんン]/g, '');
+    if (strip(u) !== strip(c.n)) continue;
+    const cnt = (s, re) => (s.match(re) || []).length;
+    const parts = [];
+    for (const [re, ch] of [[/[っッ]/g, 'っ'], [/[んン]/g, 'ん']]) {
+      const d = cnt(c.n, re) - cnt(u, re);
+      if (d > 0) parts.push(`少了${ch}`);
+      if (d < 0) parts.push(`多了${ch}`);
+    }
+    if (parts.length) return { ok: false, kind: 'sokuon', target: c.n, msg: '⚠️ ' + parts.join('、') };
+  }
+  let best = null;
+  for (const c of cands) {
+    const d = lcsMarks(u, c.n);
+    const score = d.len / Math.max(u.length, c.n.length);
+    if (!best || score > best.score) best = { score, c, d };
+  }
+  return { ok: false, kind: 'other', target: best.c.n, mine: best.d.a, right: best.d.b };
+}
+
+// ===== 新模式的出題與計分（每個「題目鍵」各自記熟練度）=====
+function xNewSession(mode, opt, carry) {
+  return { mode, opt: opt || {}, total: X_ROUND, idx: 0, ok: 0, recent: [], requeue: carry ? carry.map(r => ({ ...r })) : [], log: [] };
+}
+function xWeight(r, now) {
+  let x = BASE_WEIGHT[Math.max(0, Math.min(MAX_LEVEL, ((r && r.level) | 0)))];
+  if (r && r.lastWrong && now - r.lastWrong < WRONG_RECENT_MS) x *= WRONG_RECENT_MULT;
+  return x;
+}
+function xPick(sess, items, recOf, now, rnd) {
+  if (!items.length) return null;
+  const byKey = new Map(items.map(it => [it.key, it]));
+  sess.requeue = sess.requeue.filter(r => byKey.has(r.key));
+  let it = null;
+  const di = sess.requeue.findIndex(r => r.due <= sess.idx);
+  if (di >= 0) it = byKey.get(sess.requeue.splice(di, 1)[0].key);
+  else {
+    const block = Math.max(0, Math.min(X_RECENT_BLOCK, items.length - 1));
+    const recentSet = new Set(block ? sess.recent.slice(-block) : []);
+    const pend = new Set(sess.requeue.map(r => r.key));
+    let pool = items.filter(x => !recentSet.has(x.key) && !pend.has(x.key));
+    if (!pool.length) pool = items.filter(x => !recentSet.has(x.key));
+    if (!pool.length) pool = items;
+    const pri = pool.filter(x => (recOf(x.key) || {}).priority);
+    it = pri.length ? pri[Math.floor(rnd() * pri.length)] : pool[pickWeighted(pool.map(x => xWeight(recOf(x.key), now)), rnd)];
+  }
+  sess.recent.push(it.key);
+  if (sess.recent.length > X_RECENT_BLOCK) sess.recent.shift();
+  return it;
+}
+// 錯 → level 0、3 題後再出；對 → level +1（最高 5）。回傳新紀錄（保留原本其他欄位）
+function xGrade(sess, key, ok, rec, now, meta) {
+  const r = { level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, ...(rec || {}) };
+  r.lastSeen = now; r.priority = false;
+  if (ok) { r.correct = (r.correct | 0) + 1; r.level = Math.min(MAX_LEVEL, (r.level | 0) + 1); sess.ok++; }
+  else {
+    r.wrong = (r.wrong | 0) + 1; r.level = 0; r.lastWrong = now;
+    sess.requeue.push({ key, due: sess.idx + 1 + X_REQUEUE_GAP });
+  }
+  sess.log.push({ key, ok, ...(meta || {}) });
+  sess.idx++;
+  return r;
+}
+// 「我其實答對了」：把剛剛那題改成答對
+function xOverride(sess, key, prevRec, now) {
+  const last = sess.log[sess.log.length - 1];
+  if (!last || last.key !== key || last.ok) return null;
+  last.ok = true; last.overridden = true;
+  const qi = sess.requeue.map(r => r.key).lastIndexOf(key);
+  if (qi >= 0) sess.requeue.splice(qi, 1);
+  sess.ok++;
+  const r = { level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, ...(prevRec || {}) };
+  r.lastSeen = now; r.priority = false;
+  r.correct = (r.correct | 0) + 1; r.level = Math.min(MAX_LEVEL, (r.level | 0) + 1);
+  return r;
+}
+
+// ===== 匯入：自他動詞、自訂練習題 =====
+const PAIR_COLS = ['自動詞', '自讀音', '他動詞', '他讀音', '中文', '標記'];
+const CARD_COLS = ['分類', '題目', '答案', '說明', '標記'];
+function importKind(head) {
+  if (head[0] === '分類' && head[1] === '題目' && head[2] === '答案') return 'cards';
+  if (head.includes('自動詞') && head.includes('他動詞')) return 'pairs';
+  return 'words';
+}
+function analyzeRows(text, cols, required, check, idOf, exists) {
+  const rows = parseCSV(text).filter(r => r.cells.some(c => c.trim() !== ''));
+  const head = rows[0].cells.map(c => c.trim());
+  const idx = {};
+  cols.forEach(n => { idx[n] = head.indexOf(n); });
+  const miss = required.filter(n => idx[n] < 0);
+  if (miss.length) return { error: `第一列缺少欄位：${miss.join('、')}` };
+  const ops = new Map(), skipped = [];
+  for (const r of rows.slice(1)) {
+    const v = {};
+    for (const n of cols) v[n] = idx[n] >= 0 ? (r.cells[idx[n]] || '').trim().normalize('NFC') : '';
+    let reason = required.map(n => v[n] ? null : `缺少${n}`).find(Boolean) || check(v);
+    if (!reason && v['標記'] && v['標記'] !== '新' && v['標記'] !== '錯') reason = `標記「${v['標記']}」只能是 新、錯 或空白`;
+    if (reason) { skipped.push({ line: r.line, reason, text: r.cells.join(',') }); continue; }
+    const id = idOf(v);
+    ops.delete(id);
+    ops.set(id, { id, v, mark: v['標記'], line: r.line });
+  }
+  let added = 0, updated = 0, wrong = 0;
+  for (const op of ops.values()) {
+    if (exists(op.id)) updated++; else added++;
+    if (op.mark === '錯') wrong++;
+  }
+  return { ops: [...ops.values()], added, updated, wrong, skipped };
+}
+function analyzePairs(text, existsFn) {
+  return analyzeRows(text, PAIR_COLS, ['自動詞', '自讀音', '他動詞', '他讀音'], v => {
+    for (const n of ['自讀音', '他讀音']) if (!KANA_RE.test(v[n])) return `${n}「${v[n]}」只能是平假名或片假名`;
+    if (!classifyVerb(v['自動詞'], v['自讀音'])) return `看不出「${v['自動詞']}」怎麼變化`;
+    if (!classifyVerb(v['他動詞'], v['他讀音'])) return `看不出「${v['他動詞']}」怎麼變化`;
+    return null;
+  }, v => pairId(v['自動詞'], v['他動詞']), existsFn);
+}
+function analyzeCards(text, existsFn) {
+  return analyzeRows(text, CARD_COLS, ['題目', '答案'], v => {
+    if (!splitAnswers(v['答案']).length) return '缺少答案';
+    return null;
+  }, v => cardId(v['分類'] || '未分類', v['題目']), existsFn);
+}
+function applyPairOp(op, existing, today) {
+  const v = op.v, isWrong = op.mark === '錯';
+  const d = { ...(existing || {}), ji: v['自動詞'], jiKana: v['自讀音'], ta: v['他動詞'], taKana: v['他讀音'] };
+  if (v['中文']) d.zh = v['中文'];
+  if (!existing) Object.assign(d, { addedAt: today, level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, priority: isWrong });
+  if (isWrong) { d.level = 0; d.flagWrong = true; }
+  return d;
+}
+function applyCardOp(op, existing, today) {
+  const v = op.v, isWrong = op.mark === '錯';
+  if (!existing) {
+    return { cat: v['分類'] || '未分類', q: v['題目'], a: v['答案'], note: v['說明'] || '', addedAt: today,
+      level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, flagWrong: isWrong, priority: isWrong };
+  }
+  const d = { ...existing, a: v['答案'] };
+  if (v['說明']) d.note = v['說明'];
+  if (isWrong) { d.level = 0; d.flagWrong = true; }
+  return d;
+}
+/*EXT-CORE-END*/
+
 // ===== 狀態與儲存 =====
 const CACHE_KEY = 'jpq-cache-v1', PEND_KEY = 'jpq-pending-v1', THEME_KEY = 'jpq-theme';
 const inClaude = !!(window.claude && window.claude.use);
-const S = { words: new Map(), days: {}, settings: defaultSettings() };
+// 新模式用自己的 localStorage key 和雲端集合（conj／pairs／cards、meta/ext），不動舊的單字資料
+const EXT_KEY = 'jpq-ext-v1';
+const EXT_COLS = ['conj', 'pairs', 'cards'];
+const S = { words: new Map(), days: {}, settings: defaultSettings(), ext: { conj: new Map(), pairs: new Map(), cards: new Map(), set: defaultExtSet() } };
 function defaultSettings() { return { types: { A: true, B: true, C: true, D: true }, autoSpeak: false, lastBackup: 0 }; }
+function defaultExtSet() { return { forms: Object.fromEntries(CONJ_FORMS.map(f => [f.k, true])) }; }
+function mergeExtSet(v) { v = v || {}; return { ...defaultExtSet(), ...v, forms: { ...defaultExtSet().forms, ...(v.forms || {}) } }; }
 function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function todayStr(d = new Date()) {
@@ -719,6 +1235,11 @@ function toDoc(w) { const { id, ...rest } = w; return rest; }
 const Store = {
   mode: 'loading', db: null, pending: {}, inflight: new Set(), retry: null, error: '',
   loadCache() {
+    const x = lsGet(EXT_KEY);
+    if (x) {
+      for (const col of EXT_COLS) S.ext[col] = new Map(Object.entries(x[col] || {}));
+      S.ext.set = mergeExtSet(x.set);
+    }
     const c = lsGet(CACHE_KEY);
     if (!c) return;
     S.words = new Map(Object.entries(c.words || {}).map(([id, w]) => [id, { ...w, id }]));
@@ -731,6 +1252,9 @@ const Store = {
       const words = {};
       for (const [id, w] of S.words) words[id] = toDoc(w);
       lsSet(CACHE_KEY, { words, days: S.days, settings: S.settings });
+      const x = { set: S.ext.set };
+      for (const col of EXT_COLS) x[col] = Object.fromEntries(S.ext[col]);
+      lsSet(EXT_KEY, x);
     }, 300);
   },
   async connect() {
@@ -763,6 +1287,18 @@ const Store = {
         S.settings = { ...defaultSettings(), ...v, types: { ...defaultSettings().types, ...(v.types || {}) } };
         this.saveCache(); refreshPassive();
       }
+    }, e => this.fail(e));
+    for (const col of EXT_COLS) {
+      db.collection(col).onSnapshot(snap => {
+        const m = new Map();
+        for (const d of snap.docs) m.set(d.id, d.data());
+        overlay(col + '/', (id, body) => { if (body === null) m.delete(id); else m.set(id, body); });
+        S.ext[col] = m; this.saveCache(); refreshPassive();
+      }, e => this.fail(e));
+    }
+    db.doc('meta/ext').onSnapshot(snap => {
+      if (this.pending['meta/ext'] !== undefined) return;
+      if (snap.exists) { S.ext.set = mergeExtSet(snap.data()); this.saveCache(); refreshPassive(); }
     }, e => this.fail(e));
     this.flush();
   },
@@ -817,6 +1353,9 @@ window.addEventListener('online', () => Store.flush());
 function saveWord(w) { S.words.set(w.id, w); Store.write('words/' + w.id, toDoc(w)); }
 function removeWord(id) { S.words.delete(id); Store.write('words/' + id, null); }
 function saveSettings() { Store.write('meta/settings', S.settings); }
+function saveExt(col, id, body) { S.ext[col].set(id, body); Store.write(col + '/' + id, body); }
+function delExt(col, id) { S.ext[col].delete(id); Store.write(col + '/' + id, null); }
+function saveExtSet() { Store.write('meta/ext', S.ext.set); }
 function bumpDay(ok) {
   const t = todayStr();
   const d = { n: 0, ok: 0, ...(S.days[t] || {}) };
@@ -899,18 +1438,27 @@ try { theme = localStorage.getItem(THEME_KEY) || 'system'; } catch (e) {}
 applyTheme(theme);
 
 // ===== 畫面切換 =====
-const SCREENS = ['home', 'quiz', 'result', 'import', 'list', 'settings', 'backup'];
+const SCREENS = ['home', 'vocab', 'conjSetup', 'pairsSetup', 'cardsSetup', 'xquiz', 'xresult', 'quiz', 'result', 'import', 'list', 'settings', 'backup'];
 let current = 'home';
 function go(name) {
   current = name;
   for (const s of SCREENS) $('#' + s).hidden = s !== name;
   window.scrollTo(0, 0);
-  ({ home: renderHome, list: renderList, settings: renderSettings, backup: renderBackup }[name] || (() => {}))();
+  ({ home: renderHome, vocab: renderHome, conjSetup: renderConjSetup, pairsSetup: renderPairsSetup, cardsSetup: renderCardsSetup,
+     list: renderList, settings: renderSettings, backup: renderBackup }[name] || (() => {}))();
 }
 function refreshPassive() {
-  if (current === 'home') renderHome();
+  if (current === 'home' || current === 'vocab') renderHome();
   else if (current === 'list') renderList(true);
+  else if (current === 'conjSetup') renderConjSetup();
+  else if (current === 'pairsSetup') renderPairsSetup();
+  else if (current === 'cardsSetup') renderCardsSetup();
 }
+$('#goVocab').onclick = () => go('vocab');
+$('#goConj').onclick = () => go('conjSetup');
+$('#goPairs').onclick = () => go('pairsSetup');
+$('#goCards').onclick = () => go('cardsSetup');
+$('#setGoBackup').onclick = () => go('backup');
 document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', () => go('home')));
 $('#goImport').onclick = () => go('import');
 $('#goList').onclick = () => go('list');
@@ -943,6 +1491,10 @@ function renderHome() {
   if (Store.mode === 'cloud' && !Store.ready && !words.length) { msg.hidden = false; msg.textContent = '正在讀取雲端題庫…'; $('#btnStart').disabled = true; }
   else if (words.length < 4) { msg.hidden = false; msg.textContent = '題庫不足，請先匯入單字（至少 4 個）。'; $('#btnStart').disabled = true; }
   else { msg.hidden = true; $('#btnStart').disabled = false; }
+  $('#mConj').textContent = `${conjVerbs().length} 個動詞`;
+  $('#mPairs').textContent = `${pairList().length} 組`;
+  const nc = cardList().length;
+  $('#mCards').textContent = nc ? `${nc} 題` : '還沒有匯入';
 }
 
 // ===== 練習 =====
@@ -1087,10 +1639,18 @@ $('#rHome').onclick = () => go('home');
 
 // ===== 匯入 =====
 let pendingImport = null;
+const KIND_NAME = { words: '單字', pairs: '自他動詞', cards: '自訂練習題' };
 function showImportPreview(text) {
-  const r = analyzeImport(text, S.words);
+  const first = parseCSV(text).find(r => r.cells.some(c => c.trim() !== ''));
+  const kind = first ? importKind(first.cells.map(c => c.trim())) : 'words';
+  const pairIds = new Set(pairList().map(p => p.id));
+  const r = kind === 'cards' ? analyzeCards(text, id => S.ext.cards.has(id))
+    : kind === 'pairs' ? analyzePairs(text, id => pairIds.has(id))
+    : analyzeImport(text, S.words);
   if (r.error) { pendingImport = null; $('#impPreview').hidden = true; toast(r.error); return; }
+  r.kind = kind;
   pendingImport = r;
+  $('#pvKind').textContent = `檔案類型：${KIND_NAME[kind]}`;
   $('#pvAdd').textContent = r.added;
   $('#pvUpd').textContent = r.updated;
   $('#pvWrong').textContent = r.wrong;
@@ -1117,8 +1677,11 @@ $('#impCancel').onclick = () => { pendingImport = null; $('#impPreview').hidden 
 $('#impConfirm').onclick = () => {
   if (!pendingImport) return;
   const today = todayStr();
-  for (const op of pendingImport.ops) saveWord(applyImportOp(op, S.words.get(op.id), today));
-  toast(`已匯入：新增 ${pendingImport.added} 個、更新 ${pendingImport.updated} 個`);
+  const kind = pendingImport.kind;
+  if (kind === 'cards') for (const op of pendingImport.ops) saveExt('cards', op.id, applyCardOp(op, S.ext.cards.get(op.id), today));
+  else if (kind === 'pairs') for (const op of pendingImport.ops) saveExt('pairs', op.id, applyPairOp(op, S.ext.pairs.get(op.id), today));
+  else for (const op of pendingImport.ops) saveWord(applyImportOp(op, S.words.get(op.id), today));
+  toast(`已匯入${KIND_NAME[kind]}：新增 ${pendingImport.added} 個、更新 ${pendingImport.updated} 個`);
   pendingImport = null;
   $('#impPreview').hidden = true;
   $('#impText').value = '';
@@ -1170,7 +1733,14 @@ $('#lItems').addEventListener('click', e => {
 function renderSettings() {
   $('#setSpeak').checked = !!S.settings.autoSpeak;
   ({ system: $('#thSys'), light: $('#thLight'), dark: $('#thDark') }[theme] || $('#thSys')).checked = true;
+  $('#setForms').innerHTML = CONJ_FORMS.map(f => `<label class="check"><input type="checkbox" data-form="${f.k}"${S.ext.set.forms[f.k] ? ' checked' : ''}> ${f.name}</label>`).join('');
 }
+$('#setForms').addEventListener('change', e => {
+  const k = e.target.dataset.form;
+  if (!k) return;
+  S.ext.set = { ...S.ext.set, forms: { ...S.ext.set.forms, [k]: e.target.checked } };
+  saveExtSet();
+});
 $('#setSpeak').addEventListener('change', e => { S.settings = { ...S.settings, autoSpeak: e.target.checked }; saveSettings(); });
 document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', e => {
   theme = e.target.value;
@@ -1188,9 +1758,12 @@ function renderBackup() {
   $('#bkPreview').hidden = true; $('#bkConfirm').hidden = true;
 }
 function backupJSON() {
+  const ext = { settings: S.ext.set };
+  for (const col of EXT_COLS) ext[col] = Object.fromEntries(S.ext[col]);
   return JSON.stringify({
-    app: 'jp-vocab-quiz', version: 1, exportedAt: new Date().toISOString(),
+    app: 'jp-vocab-quiz', version: 2, exportedAt: new Date().toISOString(),
     words: [...S.words.values()], days: S.days, settings: { types: S.settings.types, autoSpeak: S.settings.autoSpeak },
+    ext,
   }, null, 1);
 }
 function markBackup() { S.settings = { ...S.settings, lastBackup: Date.now() }; saveSettings(); renderBackup(); }
@@ -1210,7 +1783,10 @@ function checkBackup(text) {
   pendingRestore = data;
   const p = $('#bkPreview');
   p.hidden = false;
-  p.textContent = `備份時間 ${data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW') : '不明'}，共 ${data.words.length} 個單字。還原後會取代目前的 ${S.words.size} 個單字和全部作答紀錄。`;
+  const x = data.ext && typeof data.ext === 'object' ? data.ext : null;
+  const n = col => x && x[col] && typeof x[col] === 'object' ? Object.keys(x[col]).length : 0;
+  p.textContent = `備份時間 ${data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW') : '不明'}，共 ${data.words.length} 個單字。還原後會取代目前的 ${S.words.size} 個單字和全部作答紀錄。`
+    + (x ? `另外含動詞變化紀錄 ${n('conj')} 筆、自他動詞 ${n('pairs')} 筆、自訂練習題 ${n('cards')} 題，也會一起還原。` : '（這是舊版備份，沒有動詞變化／自他動詞／自訂練習題，這三種資料會保持不變。）');
   $('#bkConfirm').hidden = false;
 }
 $('#bkFile').addEventListener('change', e => {
@@ -1239,11 +1815,295 @@ $('#bkConfirm').onclick = () => {
     S.settings = { ...S.settings, ...pendingRestore.settings, types: { ...defaultSettings().types, ...(pendingRestore.settings.types || {}) } };
     saveSettings();
   }
+  const x = pendingRestore.ext;
+  if (x && typeof x === 'object') {
+    for (const col of EXT_COLS) {
+      const inc = x[col];
+      if (!inc || typeof inc !== 'object') continue;
+      for (const id of [...S.ext[col].keys()]) if (!Object.prototype.hasOwnProperty.call(inc, id)) delExt(col, id);
+      for (const [id, body] of Object.entries(inc)) if (body && typeof body === 'object' && /^[\w-]+$/.test(id)) saveExt(col, id, body);
+    }
+    if (x.settings) { S.ext.set = mergeExtSet(x.settings); saveExtSet(); }
+  }
   pendingRestore = null;
   $('#bkText').value = '';
   toast(`已還原 ${incoming.size} 個單字`);
   go('home');
 };
+
+// ===== 新模式：資料 =====
+function conjVerbs() {
+  return [...S.words.values()].filter(w => w.pos === '動詞' && classifyVerb(w.ja, w.kana));
+}
+function conjItems(onlyForm) {
+  const forms = onlyForm ? [onlyForm] : CONJ_FORMS.map(f => f.k).filter(k => S.ext.set.forms[k]);
+  const out = [];
+  for (const w of conjVerbs()) for (const f of forms) {
+    const ans = conjugate(w.ja, w.kana, f);
+    if (ans) out.push({ key: w.id + '_' + f, wid: w.id, form: f, ans });
+  }
+  return out;
+}
+function pairList() {
+  const m = new Map();
+  for (const [ji, jiKana, ta, taKana, zh] of BUILTIN_PAIRS) {
+    const id = pairId(ji, ta);
+    m.set(id, { id, ji, jiKana, ta, taKana, zh, builtin: true });
+  }
+  for (const [id, d] of S.ext.pairs) {
+    if (!d.ji || !d.ta) continue;
+    const base = m.get(id) || {};
+    m.set(id, { ...base, id, ji: d.ji, jiKana: d.jiKana, ta: d.ta, taKana: d.taKana, zh: d.zh || base.zh || '' });
+  }
+  return [...m.values()].filter(p => classifyVerb(p.ji, p.jiKana) && classifyVerb(p.ta, p.taKana));
+}
+function cardList(cat) {
+  return [...S.ext.cards].map(([id, d]) => ({ ...d, id })).filter(c => c.q && splitAnswers(c.a).length && (!cat || c.cat === cat));
+}
+
+// ===== 新模式：開始畫面 =====
+let csForm = '';
+function renderConjSetup() {
+  const verbs = [...S.words.values()].filter(w => w.pos === '動詞');
+  const ok = conjVerbs();
+  const skip = verbs.filter(w => !ok.includes(w)).map(w => w.ja);
+  $('#csInfo').textContent = `題庫裡有 ${ok.length} 個動詞可以練` + (skip.length ? `（${skip.join('、')} 先不出題）` : '') + '。';
+  const enabled = CONJ_FORMS.filter(f => S.ext.set.forms[f.k]);
+  if (csForm && !CONJ_FORMS.some(f => f.k === csForm)) csForm = '';
+  $('#csForms').innerHTML = [{ k: '', name: `全部（${enabled.length} 形）` }, ...CONJ_FORMS].map(f =>
+    `<input type="radio" name="csf" id="csf_${f.k || 'all'}" value="${f.k}"${f.k === csForm ? ' checked' : ''}><label for="csf_${f.k || 'all'}">${f.name}</label>`).join('');
+}
+$('#csForms').addEventListener('change', e => { csForm = e.target.value; });
+$('#csStart').onclick = () => xStart('conj', { form: csForm });
+
+function renderPairsSetup() {
+  const ps = pairList();
+  const nb = ps.filter(p => p.builtin).length;
+  $('#psInfo').textContent = `共 ${ps.length} 組（內建 ${nb} 組` + (ps.length > nb ? `、匯入 ${ps.length - nb} 組` : '') + '）。';
+}
+$('#psStart').onclick = () => xStart('pairs', {});
+
+let cdCat = '';
+function renderCardsSetup() {
+  const all = cardList();
+  const cats = new Map();
+  for (const c of all) cats.set(c.cat, (cats.get(c.cat) || 0) + 1);
+  if (cdCat && !cats.has(cdCat)) cdCat = '';
+  $('#cdInfo').textContent = all.length ? `共 ${all.length} 題。` : '還沒有練習題。請到「📥 匯入」貼上老師給的練習題 CSV。';
+  $('#cdCats').innerHTML = [['', all.length], ...cats].map(([c, n], i) =>
+    `<input type="radio" name="cdc" id="cdc${i}" value="${esc(c)}"${c === cdCat ? ' checked' : ''}><label for="cdc${i}">${c ? esc(c) : '全部'} <span class="muted small">(${n})</span></label>`).join('');
+  $('#cdStart').disabled = !all.length;
+}
+$('#cdCats').addEventListener('change', e => { cdCat = e.target.value; });
+$('#cdStart').onclick = () => xStart('cards', { cat: cdCat });
+
+// ===== 新模式：作答 =====
+const KANA_KEYS = ['っ', 'ん', '゛', '゜', 'ゃ', 'ゅ', 'ょ', 'ー'];
+$('#xKeys').innerHTML = KANA_KEYS.map(k => `<button type="button" data-k="${k}" lang="ja">${k}</button>`).join('');
+let xs = null, xq = null, xAnswered = false, xPrevRec = null;
+const xCarry = { conj: [], pairs: [], cards: [] };   // 上一回合還沒出的「答錯再出」
+
+function xItems() {
+  if (xs.mode === 'conj') return conjItems(xs.opt.form);
+  if (xs.mode === 'pairs') return pairList().map(p => ({ key: p.id, p }));
+  return cardList(xs.opt.cat).map(c => ({ key: c.id, c }));
+}
+function xStart(mode, opt) {
+  xs = xNewSession(mode, opt, xCarry[mode]);
+  const items = xItems();
+  if (!items.length) {
+    toast(mode === 'conj' ? (conjVerbs().length ? '請到「設定」至少勾一個要練的形' : '題庫裡沒有詞性是「動詞」的字')
+      : mode === 'cards' ? '還沒有練習題，請先匯入' : '沒有可以練的題目');
+    return;
+  }
+  go('xquiz');
+  xNext();
+}
+function xNext() {
+  if (xs.idx >= xs.total) return xFinish();
+  const items = xItems();
+  const it = xPick(xs, items, k => S.ext[xs.mode].get(k), Date.now(), rnd);
+  if (!it) { toast('沒有可以出的題目'); return xs.idx ? xFinish() : go('home'); }
+  xq = xBuild(it);
+  if (!xq) { xs.recent.pop(); return xNext(); }
+  xAnswered = false;
+  $('#xProgress').textContent = `第 ${xs.idx + 1} / ${xs.total} 題`;
+  $('#xAcc').textContent = xs.idx ? `正確率 ${Math.round(xs.ok / xs.idx * 100)}%` : '';
+  $('#xBar').style.width = (xs.idx / xs.total * 100) + '%';
+  $('#xCard').className = 'qcard compact';
+  $('#xVerdict').hidden = true;
+  $('#xHint').hidden = false;
+  $('#xHint').textContent = xq.hint;
+  $('#xPrompt').innerHTML = xq.promptHTML;
+  $('#xFb').hidden = true;
+  if (xq.typing) {
+    $('#xChoices').hidden = true;
+    $('#xForm').hidden = false;
+    const inp = $('#xInput');
+    inp.value = ''; inp.disabled = false; $('#xSubmit').disabled = false;
+    $('#xKeys').querySelectorAll('button').forEach(b => { b.disabled = false; });
+    inp.focus({ preventScroll: true });
+  } else {
+    $('#xForm').hidden = true;
+    $('#xChoices').hidden = false;
+    $('#xChoices').innerHTML = xq.choices.map((c, i) => `<button class="opt" data-i="${i}"><span class="k">${i + 1}</span><span lang="ja">${esc(c.ja)}</span></button>`).join('');
+  }
+}
+function xBuild(it) {
+  if (xs.mode === 'conj') {
+    const w = S.words.get(it.wid);
+    if (!w) return null;
+    const answers = [...new Set([it.ans.ja, it.ans.kana].filter(Boolean))];
+    return {
+      key: it.key, typing: true, hira: true, answers, form: it.form,
+      shown: it.ans.ja && it.ans.ja !== it.ans.kana ? `${it.ans.ja}（${it.ans.kana}）` : it.ans.kana,
+      label: `${w.ja} → ${FORM_NAME[it.form]}`,
+      hint: '把動詞變成指定的形',
+      promptHTML: `<div class="xjp" lang="ja">${esc(w.ja)}</div>${w.ja !== w.kana ? `<div class="xkana" lang="ja">${esc(w.kana)}</div>` : ''}<div class="formtag">→ ${FORM_NAME[it.form]}</div>`,
+    };
+  }
+  if (xs.mode === 'pairs') {
+    const p = it.p;
+    const q = makePairQuestion(p, S.ext.pairs.get(p.id), rnd);
+    if (!q) return null;
+    const sent = `${esc(q.noun)}（<b>${q.particle}</b>）${q.adv ? '＿＿＿' : 'ーーー'}。`;
+    const base = {
+      key: it.key, pair: p, pq: q, label: `${q.noun}（${q.particle}）${q.answer.ja}`,
+      shown: q.answer.ja !== q.answer.kana ? `${q.answer.ja}（${q.answer.kana}）` : q.answer.kana,
+      promptHTML: `<div class="sent" lang="ja">${sent}</div><div class="zh">${esc(q.zh)}</div>`,
+    };
+    if (q.adv) return { ...base, typing: true, hira: true, answers: [...new Set([q.answer.ja, q.answer.kana])], hint: '看中文和助詞，打出動詞的ました形' };
+    const choices = shuffle([{ ...q.answer, right: true }, { ...q.other, right: false }], rnd);
+    return { ...base, typing: false, choices, answer: choices.findIndex(c => c.right), hint: '看助詞選動詞' };
+  }
+  const c = it.c;
+  return {
+    key: it.key, typing: true, hira: false, answers: splitAnswers(c.a), card: c,
+    shown: splitAnswers(c.a).join('／'), label: c.q,
+    hint: c.cat,
+    promptHTML: `<div class="qtext" lang="ja">${esc(c.q)}</div>`,
+  };
+}
+// 鍵盤旁的假名按鈕：不讓輸入框失去焦點，手機鍵盤就不會收起來
+['pointerdown', 'mousedown'].forEach(t => $('#xKeys').addEventListener(t, e => { if (e.target.closest('button')) e.preventDefault(); }));
+$('#xKeys').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]');
+  if (!b || xAnswered) return;
+  const inp = $('#xInput'), k = b.dataset.k, v = inp.value;
+  const s = inp.selectionStart == null ? v.length : inp.selectionStart;
+  const en = inp.selectionEnd == null ? s : inp.selectionEnd;
+  if (k === '゛' || k === '゜') {
+    if (s === 0) return;
+    const prev = v[s - 1], t = toggleMark(prev, k === '゛' ? 'd' : 'h');
+    if (!t) { toast(`「${prev}」不能加 ${k}`); return; }
+    inp.value = v.slice(0, s - 1) + t + v.slice(s);
+    inp.setSelectionRange(s, s);
+  } else {
+    inp.value = v.slice(0, s) + k + v.slice(en);
+    inp.setSelectionRange(s + k.length, s + k.length);
+  }
+  inp.focus({ preventScroll: true });
+});
+$('#xForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (xAnswered || !xq || !xq.typing) return;
+  const v = $('#xInput').value;
+  if (!normAnswer(v, xq.hira)) { toast('請先輸入答案'); return; }
+  xAnswer(diagnose(v, xq.answers, xq.hira), v);
+});
+$('#xChoices').addEventListener('click', e => {
+  const b = e.target.closest('.opt');
+  if (!b || xAnswered) return;
+  const i = +b.dataset.i;
+  document.querySelectorAll('#xChoices .opt').forEach((x, j) => {
+    x.disabled = true;
+    x.classList.add(j === xq.answer ? 'right' : j === i ? 'wrong' : 'dim');
+  });
+  xAnswer({ ok: i === xq.answer }, xq.choices[i].ja);
+});
+const segHTML = segs => segs.map(s => s.bad ? `<span class="mk">${esc(s.ch)}</span>` : esc(s.ch)).join('');
+function xAnswer(d, input) {
+  xAnswered = true;
+  xPrevRec = S.ext[xs.mode].get(xq.key);
+  const rec = xGrade(xs, xq.key, d.ok, xPrevRec, Date.now(), { form: xq.form, label: xq.label, shown: xq.shown });
+  saveExt(xs.mode, xq.key, rec);
+  $('#xInput').disabled = true; $('#xSubmit').disabled = true;
+  $('#xKeys').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  xShowVerdict(d, input);
+}
+function xShowVerdict(d, input) {
+  $('#xCard').className = 'qcard compact ' + (d.ok ? 'ok' : 'no');
+  $('#xHint').hidden = true;
+  const v = $('#xVerdict');
+  v.innerHTML = `<span class="light">${d.ok ? '答對了' : '答錯了'}</span>`;
+  v.hidden = false;
+  const last = xs.idx >= xs.total;
+  let body = '';
+  if (!d.ok && xq.typing) {
+    if (d.msg) body += `<div class="warnline">${esc(d.msg)}</div>`;
+    if (d.kind === 'other') {
+      body += `<div class="ansline">你打的：<b lang="ja">${segHTML(d.mine)}</b></div>`;
+      body += `<div class="ansline">正確答案：<b lang="ja">${segHTML(d.right)}</b></div>`;
+    } else {
+      body += `<div class="ansline">你打的：<b lang="ja">${esc(input)}</b></div>`;
+    }
+  }
+  if (d.ok || !xq.typing || d.kind !== 'other' || xq.answers.length > 1) body += `<div class="ansline">${d.ok ? '答案' : '正確答案'}：<b lang="ja">${esc(xq.shown)}</b></div>`;
+  if (xs.mode === 'pairs') {
+    const p = xq.pair;
+    body += `<div class="small" lang="ja">自動詞 ${esc(p.ji)}（${esc(p.jiKana)}）／他動詞 ${esc(p.ta)}（${esc(p.taKana)}）　<span lang="zh-Hant">${esc(p.zh || '')}</span></div>`;
+    body += `<div class="tip">${PAIR_TIP}</div>`;
+  }
+  if (xs.mode === 'cards' && xq.card.note) body += `<div class="ex">${esc(xq.card.note)}</div>`;
+  if (xs.mode === 'cards' && !d.ok) body += `<button id="xOverride">我其實答對了</button>`;
+  body += `<button class="primary big" id="xNext">${last ? '看結果' : '下一題'}</button>`;
+  const fb = $('#xFb');
+  fb.className = 'fb ' + (d.ok ? 'ok' : 'no');
+  fb.innerHTML = body;
+  fb.hidden = false;
+  $('#xAcc').textContent = `正確率 ${Math.round(xs.ok / xs.idx * 100)}%`;
+  $('#xBar').style.width = (xs.idx / xs.total * 100) + '%';
+  $('#xNext').focus({ preventScroll: true });
+  $('#xCard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+$('#xFb').addEventListener('click', e => {
+  if (e.target.closest('#xNext')) { xNext(); return; }
+  if (e.target.closest('#xOverride')) {
+    const rec = xOverride(xs, xq.key, xPrevRec, Date.now());
+    if (rec) { saveExt(xs.mode, xq.key, rec); xShowVerdict({ ok: true }, ''); toast('已改成答對'); }
+  }
+});
+$('#xEnd').onclick = () => {
+  if (xs && xs.idx) xFinish();
+  else go({ conj: 'conjSetup', pairs: 'pairsSetup', cards: 'cardsSetup' }[xs ? xs.mode : ''] || 'home');
+};
+document.addEventListener('keydown', e => {
+  if (current !== 'xquiz' || !xAnswered || e.target.matches('input, textarea')) return;
+  if (e.key === 'Enter' && !e.target.closest('button')) { xNext(); e.preventDefault(); }
+});
+
+// ===== 新模式：回合結束 =====
+function xFinish() {
+  go('xresult');
+  const n = xs.idx;
+  $('#xrAcc').textContent = n ? Math.round(xs.ok / n * 100) + '%' : '–';
+  $('#xrSum').textContent = `共 ${n} 題，答對 ${xs.ok} 題，答錯 ${n - xs.ok} 題`;
+  const wrong = xs.log.filter(l => !l.ok);
+  const fr = $('#xrForms');
+  if (xs.mode === 'conj' && wrong.length) {
+    const cnt = {};
+    for (const l of wrong) cnt[l.form] = (cnt[l.form] || 0) + 1;
+    fr.textContent = '錯最多：' + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([f, c]) => `${FORM_NAME[f]} 錯 ${c} 題`).join('、');
+    fr.hidden = false;
+  } else fr.hidden = true;
+  const seen = new Set();
+  const uniq = wrong.filter(l => !seen.has(l.key) && seen.add(l.key));
+  $('#xrWrongPanel').hidden = !uniq.length;
+  $('#xrWrong').innerHTML = uniq.map(l => `<div class="witem"><div class="main"><span class="ja" lang="ja">${esc(l.label)}</span><div class="meta" lang="ja">正確答案：${esc(l.shown)}</div></div></div>`).join('');
+  xCarry[xs.mode] = xs.requeue.map(r => ({ key: r.key, due: Math.max(0, r.due - xs.idx) }));
+}
+$('#xrAgain').onclick = () => xStart(xs.mode, xs.opt);
+$('#xrHome').onclick = () => go('home');
 
 // ===== 啟動 =====
 Store.loadCache();
