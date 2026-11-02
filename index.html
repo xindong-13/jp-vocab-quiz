@@ -1564,7 +1564,8 @@ function choose(i) {
   const res = gradeAnswer(sess, curQ, i, elapsed, w, Date.now(), rnd);
   saveWord(res.word);
   bumpDay(res.ok);
-  document.querySelectorAll('.opt').forEach((b, j) => {
+  // 只抓這一題的選項；#xChoices（自他動詞）也用 .opt，抓整頁會讓顏色標錯位置
+  $('#qOpts').querySelectorAll('.opt').forEach((b, j) => {
     b.disabled = true;
     if (j === curQ.answer) b.classList.add('right');
     else if (j === i) b.classList.add('wrong');
@@ -1609,7 +1610,11 @@ $('#qEnd').onclick = () => { if (sess && sess.idx) finish(); else go('home'); };
 document.addEventListener('keydown', e => {
   if (current !== 'quiz' || e.target.matches('input, textarea')) return;
   if (!answered && /^[1-4]$/.test(e.key)) { choose(+e.key - 1); e.preventDefault(); }
-  else if (answered && (e.key === 'Enter' || e.key === ' ')) { showNext(); e.preventDefault(); }
+  else if (answered && (e.key === 'Enter' || e.key === ' ')) {
+    const btn = e.target.closest && e.target.closest('button');
+    if (btn && btn.id !== 'qNext') return; // 焦點在「結束」或 🔊 時讓按鈕自己處理
+    showNext(); e.preventDefault();
+  }
 });
 
 // ===== 結果 =====
@@ -1919,13 +1924,13 @@ function xStart(mode, opt) {
   go('xquiz');
   xNext();
 }
-function xNext() {
+function xNext(retry = 0) {
   if (xs.idx >= xs.total) return xFinish();
   const items = xItems();
-  const it = xPick(xs, items, k => S.ext[xs.mode].get(k), Date.now(), rnd);
+  const it = retry < 30 ? xPick(xs, items, k => S.ext[xs.mode].get(k), Date.now(), rnd) : null;
   if (!it) { toast('沒有可以出的題目'); return xs.idx ? xFinish() : go('home'); }
   xq = xBuild(it);
-  if (!xq) { xs.recent.pop(); return xNext(); }
+  if (!xq) { xs.recent.pop(); return xNext(retry + 1); }
   xAnswered = false;
   $('#xProgress').textContent = `第 ${xs.idx + 1} / ${xs.total} 題`;
   $('#xAcc').textContent = xs.idx ? `正確率 ${Math.round(xs.ok / xs.idx * 100)}%` : '';
