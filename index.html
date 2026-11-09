@@ -213,6 +213,8 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
 .qcard.compact { min-height: 130px; }
 .xjp { font-family: var(--font-jp-display); font-weight: 800; font-size: 40px; line-height: 1.25; overflow-wrap: anywhere; }
 .xkana { font-size: 18px; color: var(--muted); }
+.xzh { font-size: 17px; margin: 2px 0 6px; }
+.legend.c4 { grid-template-columns: repeat(4, 1fr); }
 .formtag { font-size: 22px; font-weight: 700; color: var(--accent); }
 .qtext { font-size: 22px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
 .sent { font-size: 26px; line-height: 1.4; font-family: var(--font-jp); overflow-wrap: anywhere; }
@@ -300,6 +302,9 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
     <h2>動詞變化</h2>
     <div class="panel">
       <p class="small" id="csInfo"></p>
+      <div class="lvbar" id="csLvbar" aria-label="各熟練度題數"></div>
+      <div class="legend c4" id="csLegend"></div>
+      <p class="muted small">每個「動詞＋形」各自算熟練度，連續答對 3 次升到 Lv4（最高），答錯回 Lv1。</p>
       <h3>這回合練哪一形</h3>
       <div class="seg c4" id="csForms"></div>
       <h3>作答方式</h3>
@@ -307,7 +312,14 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
         <input type="radio" name="csm" id="csmChoice" value="choice"><label for="csmChoice">選擇題</label>
         <input type="radio" name="csm" id="csmType" value="type"><label for="csmType">自己打字</label>
       </div>
-      <button class="primary big" id="csStart">開始（10 題一回合）</button>
+      <h3>題數</h3>
+      <div class="seg c4" id="csCount">
+        <input type="radio" name="csc" id="csc10" value="10"><label for="csc10">10</label>
+        <input type="radio" name="csc" id="csc20" value="20"><label for="csc20">20</label>
+        <input type="radio" name="csc" id="csc50" value="50"><label for="csc50">50</label>
+        <input type="radio" name="csc" id="csc0" value="0"><label for="csc0">不限</label>
+      </div>
+      <button class="primary big" id="csStart">開始練習</button>
       <p class="muted small">題目用題庫裡詞性是「動詞」的字。選擇題的錯誤選項都是常見陷阱（濁點、っ、一類／二類搞混…）；打字時打平假名或漢字＋假名都可以。</p>
     </div>
   </section>
@@ -843,6 +855,9 @@ function gradeAnswer(sess, q, chosen, elapsedMs, w, now, rnd) {
 const X_ROUND = 10;            // 每回合題數
 const X_REQUEUE_GAP = 3;       // 答錯後隔 3 題再出一次
 const X_RECENT_BLOCK = 5;      // 最近 5 題出過的不出
+const CONJ_MAX_LEVEL = 3;      // 動詞變化只有 4 級（Lv1～Lv4），答對 3 次到最高
+const CONJ_WEIGHT = [16, 6, 2, 0.5];
+const CONJ_LV_COLORS = ['var(--lv0)', 'var(--lv2)', 'var(--lv3)', 'var(--lv5)'];
 const PAIR_ADV_LEVEL = 3;      // 自他動詞：level ≥ 3（畫面 Lv4）才出打字題
 
 const CONJ_FORMS = [
@@ -1173,10 +1188,14 @@ function diagnose(input, answers, hira) {
 
 // ===== 新模式的出題與計分（每個「題目鍵」各自記熟練度）=====
 function xNewSession(mode, opt, carry) {
-  return { mode, opt: opt || {}, total: X_ROUND, idx: 0, ok: 0, recent: [], requeue: carry ? carry.map(r => ({ ...r })) : [], log: [] };
+  opt = opt || {};
+  const total = opt.count === 0 ? Infinity : (opt.count || X_ROUND);
+  return { mode, opt, total, idx: 0, ok: 0, recent: [], requeue: carry ? carry.map(r => ({ ...r })) : [], log: [] };
 }
-function xWeight(r, now) {
-  let x = BASE_WEIGHT[Math.max(0, Math.min(MAX_LEVEL, ((r && r.level) | 0)))];
+function xMaxLevel(mode) { return mode === 'conj' ? CONJ_MAX_LEVEL : MAX_LEVEL; }
+function xWeight(r, now, mode) {
+  const tbl = mode === 'conj' ? CONJ_WEIGHT : BASE_WEIGHT;
+  let x = tbl[Math.max(0, Math.min(xMaxLevel(mode), ((r && r.level) | 0)))];
   if (r && r.lastWrong && now - r.lastWrong < WRONG_RECENT_MS) x *= WRONG_RECENT_MULT;
   return x;
 }
@@ -1195,7 +1214,7 @@ function xPick(sess, items, recOf, now, rnd) {
     if (!pool.length) pool = items.filter(x => !recentSet.has(x.key));
     if (!pool.length) pool = items;
     const pri = pool.filter(x => (recOf(x.key) || {}).priority);
-    it = pri.length ? pri[Math.floor(rnd() * pri.length)] : pool[pickWeighted(pool.map(x => xWeight(recOf(x.key), now)), rnd)];
+    it = pri.length ? pri[Math.floor(rnd() * pri.length)] : pool[pickWeighted(pool.map(x => xWeight(recOf(x.key), now, sess.mode)), rnd)];
   }
   sess.recent.push(it.key);
   if (sess.recent.length > X_RECENT_BLOCK) sess.recent.shift();
@@ -1205,7 +1224,7 @@ function xPick(sess, items, recOf, now, rnd) {
 function xGrade(sess, key, ok, rec, now, meta) {
   const r = { level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, ...(rec || {}) };
   r.lastSeen = now; r.priority = false;
-  if (ok) { r.correct = (r.correct | 0) + 1; r.level = Math.min(MAX_LEVEL, (r.level | 0) + 1); sess.ok++; }
+  if (ok) { r.correct = (r.correct | 0) + 1; r.level = Math.min(xMaxLevel(sess.mode), (r.level | 0) + 1); sess.ok++; }
   else {
     r.wrong = (r.wrong | 0) + 1; r.level = 0; r.lastWrong = now;
     sess.requeue.push({ key, due: sess.idx + 1 + X_REQUEUE_GAP });
@@ -1224,7 +1243,7 @@ function xOverride(sess, key, prevRec, now) {
   sess.ok++;
   const r = { level: 0, correct: 0, wrong: 0, lastSeen: 0, lastWrong: 0, ...(prevRec || {}) };
   r.lastSeen = now; r.priority = false;
-  r.correct = (r.correct | 0) + 1; r.level = Math.min(MAX_LEVEL, (r.level | 0) + 1);
+  r.correct = (r.correct | 0) + 1; r.level = Math.min(xMaxLevel(sess.mode), (r.level | 0) + 1);
   return r;
 }
 
@@ -1488,6 +1507,7 @@ async function saveFile(filename, text, mime) {
 }
 const LEVEL_COLORS = [0, 1, 2, 3, 4, 5].map(i => `var(--lv${i})`);
 // 內部 level 0～5，畫面顯示 Lv1～Lv6
+function conjLvChip(l) { l = Math.min(CONJ_MAX_LEVEL, l | 0); return `<span class="lv"><i style="background:${CONJ_LV_COLORS[l]}"></i>Lv ${l + 1}</span>`; }
 function lvChip(l) { return `<span class="lv"><i style="background:${LEVEL_COLORS[l | 0]}"></i>Lv ${(l | 0) + 1}</span>`; }
 
 // 語音
@@ -1959,10 +1979,18 @@ function renderConjSetup() {
   $('#csForms').innerHTML = [{ k: '', name: `全部（${enabled.length} 形）` }, ...CONJ_FORMS].map(f =>
     `<input type="radio" name="csf" id="csf_${f.k || 'all'}" value="${f.k}"${f.k === csForm ? ' checked' : ''}><label for="csf_${f.k || 'all'}">${f.name}</label>`).join('');
   $(S.ext.set.conjMode === 'type' ? '#csmType' : '#csmChoice').checked = true;
+  $('#csc' + conjCount()).checked = true;
+  const items = conjItems('');
+  const lv = [0, 0, 0, 0];
+  items.forEach(it => lv[Math.min(CONJ_MAX_LEVEL, ((S.ext.conj.get(it.key) || {}).level | 0))]++);
+  $('#csLvbar').innerHTML = items.length ? lv.map((n, i) => n ? `<i style="width:${n / items.length * 100}%;background:${CONJ_LV_COLORS[i]}" title="Lv ${i + 1}：${n} 題"></i>` : '').join('') : '';
+  $('#csLegend').innerHTML = lv.map((n, i) => `<div><b>${n}</b><span class="sw" style="background:${CONJ_LV_COLORS[i]}"></span>Lv${i + 1}</div>`).join('');
 }
+function conjCount() { const c = S.ext.set.conjCount; return [10, 20, 50, 0].includes(c) ? c : 0; }
 $('#csForms').addEventListener('change', e => { csForm = e.target.value; });
 $('#csMode').addEventListener('change', e => { S.ext.set = { ...S.ext.set, conjMode: e.target.value }; saveExtSet(); });
-$('#csStart').onclick = () => xStart('conj', { form: csForm });
+$('#csCount').addEventListener('change', e => { S.ext.set = { ...S.ext.set, conjCount: +e.target.value }; saveExtSet(); });
+$('#csStart').onclick = () => xStart('conj', { form: csForm, count: conjCount() });
 
 function renderPairsSetup() {
   const ps = pairList();
@@ -2015,9 +2043,9 @@ function xNext(retry = 0) {
   xq = xBuild(it);
   if (!xq) { xs.recent.pop(); return xNext(retry + 1); }
   xAnswered = false;
-  $('#xProgress').textContent = `第 ${xs.idx + 1} / ${xs.total} 題`;
+  $('#xProgress').textContent = xs.total === Infinity ? `第 ${xs.idx + 1} 題` : `第 ${xs.idx + 1} / ${xs.total} 題`;
   $('#xAcc').textContent = xs.idx ? `正確率 ${Math.round(xs.ok / xs.idx * 100)}%` : '';
-  $('#xBar').style.width = (xs.idx / xs.total * 100) + '%';
+  $('#xBar').style.width = xs.total === Infinity ? '0' : (xs.idx / xs.total * 100) + '%';
   $('#xCard').className = 'qcard compact';
   $('#xVerdict').hidden = true;
   $('#xHint').hidden = false;
@@ -2045,8 +2073,8 @@ function xBuild(it) {
     const base = {
       key: it.key, form: it.form, word: w,
       shown: it.ans.ja && it.ans.ja !== it.ans.kana ? `${it.ans.ja}（${it.ans.kana}）` : it.ans.kana,
-      label: `${w.ja} → ${FORM_NAME[it.form]}`,
-      promptHTML: `<div class="xjp" lang="ja">${esc(w.ja)}</div>${w.ja !== w.kana ? `<div class="xkana" lang="ja">${esc(w.kana)}</div>` : ''}<div class="formtag">→ ${FORM_NAME[it.form]}</div>`,
+      label: `${w.ja}${w.zh ? `（${w.zh}）` : ''} → ${FORM_NAME[it.form]}`,
+      promptHTML: `<div class="xjp" lang="ja">${esc(w.ja)}</div>${w.ja !== w.kana ? `<div class="xkana" lang="ja">${esc(w.kana)}</div>` : ''}${w.zh ? `<div class="xzh">${esc(w.zh)}</div>` : ''}<div class="formtag">→ ${FORM_NAME[it.form]}</div>`,
     };
     const mc = S.ext.set.conjMode !== 'type' && conjChoices(w.ja, w.kana, it.form, it.ans, rnd);
     if (mc) return { ...base, typing: false, choices: mc.choices, answer: mc.answer, hint: '選出正確的變化（小心陷阱）' };
@@ -2146,7 +2174,8 @@ function xShowVerdict(d, input) {
   }
   if (xs.mode === 'conj' && xq.word) {
     const note = verbClassNote(xq.word.ja, xq.word.kana);
-    if (note) body += `<div class="small"><span lang="ja">${esc(xq.word.ja)}</span>：${esc(note)}</div>`;
+    const lvNow = (S.ext.conj.get(xq.key) || {}).level;
+    body += `<div class="small"><span lang="ja">${esc(xq.word.ja)}</span>・${FORM_NAME[xq.form]} ${conjLvChip(lvNow)}${note ? `　${esc(note)}` : ''}</div>`;
   }
   if (xs.mode === 'cards' && xq.card.note) body += `<div class="ex">${esc(xq.card.note)}</div>`;
   if (xs.mode === 'cards' && !d.ok) body += `<button id="xOverride">我其實答對了</button>`;
@@ -2156,7 +2185,7 @@ function xShowVerdict(d, input) {
   fb.innerHTML = body;
   fb.hidden = false;
   $('#xAcc').textContent = `正確率 ${Math.round(xs.ok / xs.idx * 100)}%`;
-  $('#xBar').style.width = (xs.idx / xs.total * 100) + '%';
+  if (xs.total !== Infinity) $('#xBar').style.width = (xs.idx / xs.total * 100) + '%';
   $('#xNext').focus({ preventScroll: true });
   $('#xCard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
