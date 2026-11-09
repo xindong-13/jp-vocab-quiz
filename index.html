@@ -302,8 +302,13 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
       <p class="small" id="csInfo"></p>
       <h3>這回合練哪一形</h3>
       <div class="seg c4" id="csForms"></div>
+      <h3>作答方式</h3>
+      <div class="seg c2" id="csMode">
+        <input type="radio" name="csm" id="csmChoice" value="choice"><label for="csmChoice">選擇題</label>
+        <input type="radio" name="csm" id="csmType" value="type"><label for="csmType">自己打字</label>
+      </div>
       <button class="primary big" id="csStart">開始（10 題一回合）</button>
-      <p class="muted small">題目用題庫裡詞性是「動詞」的字。打平假名或漢字＋假名都可以。</p>
+      <p class="muted small">題目用題庫裡詞性是「動詞」的字。選擇題的錯誤選項都是常見陷阱（濁點、っ、一類／二類搞混…）；打字時打平假名或漢字＋假名都可以。</p>
     </div>
   </section>
 
@@ -922,6 +927,82 @@ function masuPast(ja, kana) {
   if (!m) return null;
   const k = m.kana.replace(/ます$/, 'ました');
   return { kana: k, ja: m.ja ? m.ja.replace(/ます$/, 'ました') : k };
+}
+
+// ===== 動詞變化選擇題：故意做「看起來很像」的錯誤選項 =====
+// 每個陷阱都是學生常犯的錯：音便搞混、濁點、少っ、一類／二類搞混、う→あ、ら抜き、受身／可能搞混…
+const SURU_TRAPS = {
+  masu: ['すます', 'さます', 'しります', 'せます'], te: ['すて', 'しで', 'さて', 'すって'], ta: ['すた', 'しだ', 'さた', 'すった'],
+  nai: ['さない', 'すない', 'しらない', 'せない'], nakatta: ['さなかった', 'すなかった', 'しなかた', 'しないだった'],
+  pot: ['される', 'しられる', 'すれる', 'できれる'], vol: ['しろう', 'すよう', 'そう', 'さよう'],
+};
+const KURU_TRAPS = {
+  masu: ['くます', 'こます', 'きります', 'くります'], te: ['くて', 'こて', 'きで', 'くって'], ta: ['くた', 'こた', 'きだ', 'くった'],
+  nai: ['きない', 'くない', 'こらない', 'くらない'], nakatta: ['きなかった', 'くなかった', 'こなかた', 'こらなかった'],
+  pot: ['きられる', 'これる', 'くられる', 'くれる'], vol: ['きよう', 'くよう', 'こう', 'くろう'],
+};
+const flipDaku = s => s.replace(/[てたでだ]$/, ch => ({ て: 'で', た: 'だ', で: 'て', だ: 'た' })[ch]);
+// 回傳 [base, suffix 陷阱清單]。所有選項 = base + suffix
+function conjTraps(c, form) {
+  if (c.type === 'suru') return SURU_TRAPS[form];
+  if (c.type === 'kuru') return KURU_TRAPS[form];
+  if (c.type === 'ichidan') return {
+    masu: ['ります', 'るます', 'らます', 'います'],
+    te: ['って', 'で', 'いて', 'りて', 'んで'], ta: ['った', 'だ', 'いた', 'りた', 'んだ'],
+    nai: ['らない', 'るない', 'りない', 'さない'], nakatta: ['らなかった', 'るなかった', 'なかた', 'ないだった'],
+    pot: ['れる', 'させる', 'るられる', 'られれる'], vol: ['ろう', 'おう', 'るよう', 'らう'],
+  }[form];
+  const r = GODAN_ROWS[c.last], L = c.last, ru = L === 'る';
+  const a = L === 'う' ? 'あ' : r[0];             // 買う → かあない（應該是 わ）
+  const right = godanSuffix(c, form);
+  if (form === 'te' || form === 'ta') {
+    const t = form === 'te' ? 'て' : 'た', d = form === 'te' ? 'で' : 'だ';
+    const out = [flipDaku(right), 'っ' + t, 'ん' + d, 'い' + t, 'い' + d, 'し' + t, r[1] + t];
+    if (ru || L === 'う' || L === 'つ') out.unshift(t);  // 少了っ／當成二類：帰て
+    if (c.iku) out.unshift('い' + t);                   // 行いて
+    return out;
+  }
+  // 不用 え段＋ない（書けない＝寫不了，是真的字，會有爭議）
+  const neg = [a + 'ない', r[1] + 'ない', L + 'ない'].concat(ru ? ['ない'] : [r[4] + 'ない']);
+  if (form === 'nai') return neg;
+  if (form === 'nakatta') return neg.map(x => x.replace(/ない$/, 'なかった')).concat([r[0] + 'なかた', r[0] + 'ないだった']);
+  if (form === 'masu') return [a + 'ます', L + 'ます', r[4] + 'ます'].concat(ru ? ['ます'] : [L === 'う' ? 'わます' : r[1] + 'ります']);
+  if (form === 'pot') return [r[0] + 'れる', r[1] + 'られる', r[3] + 'られる', L + 'れる'].concat(ru ? ['られる'] : []);
+  if (form === 'vol') return [r[4] + 'よう', a + 'う', r[1] + 'よう'].concat(ru ? ['よう'] : [r[4] + 'お']);
+  return [];
+}
+function verbClassNote(ja, kana) {
+  const c = classifyVerb(ja, kana);
+  if (!c) return '';
+  if (c.type === 'suru' || c.type === 'kuru') return '三類（不規則）';
+  if (c.type === 'ichidan') return '二類（一段）';
+  return '一類（五段）' + (c.last === 'る' && IE_DAN.includes(toHira(kana).slice(-2, -1)) ? '：長得像二類，其實是一類' : '');
+}
+// 回傳 { choices: [{ ja, right }], answer } ；選項用「漢字＋假名」顯示（來る、ある 用平假名）
+function conjChoices(ja, kana, form, ans, rnd, n = 4) {
+  const c = classifyVerb(ja, kana);
+  if (!c || !ans) return null;
+  const k = toHira(kana);
+  let kb, jb, traps;
+  if (c.aru && (form === 'nai' || form === 'nakatta')) {
+    kb = jb = '';
+    traps = form === 'nai' ? ['あらない', 'あるない', 'ありない', 'あない'] : ['あらなかった', 'あるなかった', 'なかた', 'ありなかった'];
+  } else {
+    if (c.type === 'suru') { kb = c.pre; jb = c.jaPre != null ? c.jaPre : c.pre; }
+    else if (c.type === 'kuru') { kb = jb = c.pre; }
+    else { kb = c.stem; jb = c.jaStem != null ? c.jaStem : c.stem; }
+    traps = conjTraps(c, form).map(s => kb + s);
+  }
+  const show = full => full.startsWith(kb) ? jb + full.slice(kb.length) : full;
+  const seen = new Set([ans.kana]);
+  const pick = [];
+  const take = list => { for (const x of shuffle([...new Set(list)], rnd)) { if (pick.length >= n - 1) return; if (x && !seen.has(x)) { seen.add(x); pick.push(x); } } };
+  take(traps);
+  // 不夠的話用同一個字的其他形（形搞混也是常見錯誤）
+  take(CONJ_FORMS.map(f => f.k).filter(f => f !== form).map(f => (conjugate(ja, kana, f) || {}).kana));
+  if (pick.length < n - 1) return null;
+  const choices = shuffle([{ ja: show(ans.kana), right: true }, ...pick.map(x => ({ ja: show(x), right: false }))], rnd);
+  return { choices, answer: choices.findIndex(x => x.right) };
 }
 
 // ===== 自他動詞 =====
@@ -1877,8 +1958,10 @@ function renderConjSetup() {
   if (csForm && !CONJ_FORMS.some(f => f.k === csForm)) csForm = '';
   $('#csForms').innerHTML = [{ k: '', name: `全部（${enabled.length} 形）` }, ...CONJ_FORMS].map(f =>
     `<input type="radio" name="csf" id="csf_${f.k || 'all'}" value="${f.k}"${f.k === csForm ? ' checked' : ''}><label for="csf_${f.k || 'all'}">${f.name}</label>`).join('');
+  $(S.ext.set.conjMode === 'type' ? '#csmType' : '#csmChoice').checked = true;
 }
 $('#csForms').addEventListener('change', e => { csForm = e.target.value; });
+$('#csMode').addEventListener('change', e => { S.ext.set = { ...S.ext.set, conjMode: e.target.value }; saveExtSet(); });
 $('#csStart').onclick = () => xStart('conj', { form: csForm });
 
 function renderPairsSetup() {
@@ -1959,13 +2042,15 @@ function xBuild(it) {
     const w = S.words.get(it.wid);
     if (!w) return null;
     const answers = [...new Set([it.ans.ja, it.ans.kana].filter(Boolean))];
-    return {
-      key: it.key, typing: true, hira: true, answers, form: it.form,
+    const base = {
+      key: it.key, form: it.form, word: w,
       shown: it.ans.ja && it.ans.ja !== it.ans.kana ? `${it.ans.ja}（${it.ans.kana}）` : it.ans.kana,
       label: `${w.ja} → ${FORM_NAME[it.form]}`,
-      hint: '把動詞變成指定的形',
       promptHTML: `<div class="xjp" lang="ja">${esc(w.ja)}</div>${w.ja !== w.kana ? `<div class="xkana" lang="ja">${esc(w.kana)}</div>` : ''}<div class="formtag">→ ${FORM_NAME[it.form]}</div>`,
     };
+    const mc = S.ext.set.conjMode !== 'type' && conjChoices(w.ja, w.kana, it.form, it.ans, rnd);
+    if (mc) return { ...base, typing: false, choices: mc.choices, answer: mc.answer, hint: '選出正確的變化（小心陷阱）' };
+    return { ...base, typing: true, hira: true, answers, hint: '把動詞變成指定的形' };
   }
   if (xs.mode === 'pairs') {
     const p = it.p;
@@ -2059,6 +2144,10 @@ function xShowVerdict(d, input) {
     body += `<div class="small" lang="ja">自動詞 ${esc(p.ji)}（${esc(p.jiKana)}）／他動詞 ${esc(p.ta)}（${esc(p.taKana)}）　<span lang="zh-Hant">${esc(p.zh || '')}</span></div>`;
     body += `<div class="tip">${PAIR_TIP}</div>`;
   }
+  if (xs.mode === 'conj' && xq.word) {
+    const note = verbClassNote(xq.word.ja, xq.word.kana);
+    if (note) body += `<div class="small"><span lang="ja">${esc(xq.word.ja)}</span>：${esc(note)}</div>`;
+  }
   if (xs.mode === 'cards' && xq.card.note) body += `<div class="ex">${esc(xq.card.note)}</div>`;
   if (xs.mode === 'cards' && !d.ok) body += `<button id="xOverride">我其實答對了</button>`;
   body += `<button class="primary big" id="xNext">${last ? '看結果' : '下一題'}</button>`;
@@ -2083,7 +2172,13 @@ $('#xEnd').onclick = () => {
   else go({ conj: 'conjSetup', pairs: 'pairsSetup', cards: 'cardsSetup' }[xs ? xs.mode : ''] || 'home');
 };
 document.addEventListener('keydown', e => {
-  if (current !== 'xquiz' || !xAnswered || e.target.matches('input, textarea')) return;
+  if (current !== 'xquiz' || e.target.matches('input, textarea')) return;
+  if (!xAnswered && xq && !xq.typing && /^[1-9]$/.test(e.key)) {
+    const b = $('#xChoices').querySelector(`.opt[data-i="${+e.key - 1}"]`);
+    if (b) { b.click(); e.preventDefault(); }
+    return;
+  }
+  if (!xAnswered) return;
   if (e.key === 'Enter' && !e.target.closest('button')) { xNext(); e.preventDefault(); }
 });
 
