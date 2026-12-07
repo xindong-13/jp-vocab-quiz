@@ -1,0 +1,7 @@
+# 個人資料（備份檔等）一律不能上傳到 GitHub
+backups/
+*.json
+
+# ...但這兩個是 App 本身要用的，一定要上傳
+!manifest.json
+!單字檔/index.json

@@ -1,5 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>日文單字選擇題</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<!-- 加到手機主畫面用（GitHub Pages 版）；在 Claude artifact 裡這幾行沒有作用 -->
+<meta name="theme-color" content="#F2F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E141A" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="日文單字">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
@@ -204,6 +218,17 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 15px; z-index: 20;
   max-width: calc(100% - 32px);
 }
+/* 有新版時從下方跳出來的提示列（只有 GitHub Pages 版會出現） */
+.updatebar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 8px; z-index: 30;
+  background: var(--accent); color: var(--accent-ink); padding: 8px 8px 8px 16px; border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2); width: max-content; max-width: calc(100% - 24px); font-size: 15px;
+}
+.updatebar span { flex: 1; }
+.updatebar button { min-height: 40px; padding: 0 14px; }
+.updatebar #updGo { background: var(--accent-ink); color: var(--accent); border-color: transparent; font-weight: 700; }
+.updatebar #updX { background: transparent; color: var(--accent-ink); border-color: transparent; padding: 0 10px; }
 .empty { text-align: center; padding: 24px 8px; color: var(--muted); }
 
 /* 新模式：動詞變化／自他動詞／自訂練習題 */
@@ -495,6 +520,7 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
       <p class="small">匯出／匯入備份（單字、作答紀錄、動詞變化、自他動詞、自訂練習題全部一起）。</p>
       <button id="setGoBackup">💾 匯出備份／匯入備份</button>
     </div>
+    <p class="muted small" id="appVer"></p>
   </section>
 
   <!-- 備份 -->
@@ -518,7 +544,13 @@ textarea { min-height: 160px; font-family: var(--font-jp); font-size: 14px; line
   </section>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="updatebar" id="updBar" hidden>
+  <span>✨ 有新版本可以更新</span>
+  <button id="updGo">立即更新</button>
+  <button id="updX" aria-label="關閉">✕</button>
+</div>
 
+<script>const APPVER = 'jq-v3';</script>
 <script>
 /*CORE-START*/
 // ===== 可調整的常數 =====
@@ -2292,4 +2324,34 @@ Store.loadCache();
 go('home');
 updateSync();
 Store.connect();
+$('#appVer').textContent = '版本 ' + APPVER + (inClaude ? '（Claude 版）' : '');
+
+// ===== Service Worker（GitHub Pages 版：離線可用、有新版時提示更新）=====
+// 在 Claude 裡、或直接用檔案開啟（file://）時都略過。
+(function () {
+  if (inClaude || !('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  const bar = $('#updBar');
+  let waiting = null;
+  const showBar = w => { waiting = w; bar.hidden = false; };
+  $('#updX').onclick = () => { bar.hidden = true; };
+  $('#updGo').onclick = () => {
+    bar.hidden = true;
+    try { if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+    setTimeout(() => location.reload(), 250);
+  };
+  const reg0 = () => navigator.serviceWorker.register('sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) showBar(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) showBar(nw);
+      });
+    });
+    // 回到前景時順便檢查有沒有新版
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { reg.update(); } catch (e) {} } });
+    setInterval(() => { try { reg.update(); } catch (e) {} }, 15 * 60 * 1000);
+  }).catch(() => {});
+  if (document.readyState === 'complete') reg0(); else window.addEventListener('load', reg0);
+})();
 </script>
